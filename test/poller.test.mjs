@@ -181,3 +181,20 @@ test('default cadence stays under the endpoint budget (~1 req / 2 min)', async (
   await h.poller.refresh();
   assert.equal(h.fetchCalls, 2);
 });
+
+test('expired token made no request → focus refresh may retry immediately (no refresh-gap lockout)', async () => {
+  const h = harness({ tokens: [{ ok: true, token: TOKEN, expiresAt: NOW - 1 }, { ok: true, token: TOKEN, expiresAt: null }], responses: [okRes] });
+  await h.poller.refresh();
+  assert.equal(h.fetchCalls, 0);
+  h.now += 1_000; // well inside minRefreshGapMs, but nothing was requested last time
+  await h.poller.refresh();
+  assert.equal(h.fetchCalls, 1);
+  assert.equal(h.poller.getQuota().status, 'ok');
+});
+test('no request made (expired/unreadable token) → retry soon, not after the full poll interval', async () => {
+  const h = harness({ tokens: [{ ok: true, token: TOKEN, expiresAt: NOW - 1 }], responses: [okRes], opts: { intervalMs: 150_000, tokenRetryMs: 20_000 } });
+  h.poller.start();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(h.fetchCalls, 0);
+  assert.deepEqual(h.delays, [20_000]);
+});

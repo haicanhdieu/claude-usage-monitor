@@ -23,7 +23,7 @@ export function parseUsage(body, now) {
 // Usage endpoint budget is ~1 request / 2 min (retry-after is always 0); keep intervals above that.
 export function createPoller({
   getToken, fetch = globalThis.fetch, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout,
-  intervalMs = 150_000, maxBackoffMs = 300_000, minRefreshGapMs = 130_000, rateLimitFloorMs = 120_000,
+  intervalMs = 150_000, maxBackoffMs = 300_000, minRefreshGapMs = 130_000, rateLimitFloorMs = 120_000, tokenRetryMs = 20_000,
 } = {}) {
   const state = { fiveHour: null, sevenDay: null, status: 'pending', lastAttemptAt: null, lastOkAt: null };
   let failures = 0;
@@ -32,12 +32,16 @@ export function createPoller({
   let inFlight = null;
   let timer = null;
   let running = false;
+  let lastRequestAt = null; // only real API requests count against the endpoint budget
+  let retrySoon = false; // last attempt made no request because the token was unusable (cheap to retry)
 
   async function doRefresh() {
     state.lastAttemptAt = now();
+    retrySoon = false;
     const tok = await getToken();
-    if (!tok.ok) { state.status = tok.reason; return; }
-    if (tok.expiresAt != null && tok.expiresAt <= now()) { state.status = 'error'; return; }
+    if (!tok.ok) { state.status = tok.reason; retrySoon = tok.reason !== 'denied'; return; }
+    if (tok.expiresAt != null && tok.expiresAt <= now()) { state.status = 'error'; retrySoon = true; return; }
+    lastRequestAt = now();
     let res;
     try {
       res = await fetch(USAGE_URL, { headers: { Authorization: 'Bearer ' + tok.token, 'anthropic-beta': 'oauth-2025-04-20' } });
@@ -61,7 +65,7 @@ export function createPoller({
   function refresh() {
     if (inFlight) return inFlight;
     if (now() < cooldownUntil) return Promise.resolve();
-    if (state.lastAttemptAt != null && now() - state.lastAttemptAt < minRefreshGapMs) return Promise.resolve();
+    if (lastRequestAt != null && now() - lastRequestAt < minRefreshGapMs) return Promise.resolve();
     inFlight = doRefresh().catch(() => { state.status = 'error'; }).finally(() => { inFlight = null; });
     return inFlight;
   }
@@ -69,7 +73,7 @@ export function createPoller({
   async function cycle() {
     await refresh();
     if (!running) return;
-    const delay = cooldownUntil > now() ? cooldownUntil - now() : failures === 0 ? intervalMs : Math.min(intervalMs * 2 ** (failures - 1), maxBackoffMs);
+    const delay = cooldownUntil > now() ? cooldownUntil - now() : retrySoon ? tokenRetryMs : failures === 0 ? intervalMs : Math.min(intervalMs * 2 ** (failures - 1), maxBackoffMs);
     timer = setTimer(cycle, delay);
   }
 
