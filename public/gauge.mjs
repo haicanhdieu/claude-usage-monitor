@@ -19,3 +19,14 @@ export const valueColor = (left) => {
   const rgb = c0.map((v, k) => Math.round((v + (c1[k] - v) * t) * 0.65 + 255 * 0.35));
   return `rgb(${rgb.join(',')})`;
 };
+
+// Compact time-until-reset ("3d4h", "2h14m", "37m", "<1m"); '' when unknown or already past. resetsAt is epoch seconds.
+export const formatCountdown = (resetsAt, now = Date.now()) => {
+  const t = Number(resetsAt);
+  if (resetsAt == null || !Number.isFinite(t)) return '';
+  const s = Math.floor(t - now / 1000);
+  if (s <= 0) return '';
+  if (s < 60) return '<1m';
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d${h}h` : h ? `${h}h${m}m` : `${m}m`;
+};

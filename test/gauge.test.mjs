@@ -19,3 +19,16 @@ test('valueColor ramps red -> orange -> green and is lightened', () => {
   assert.notEqual(valueColor(35), valueColor(5));
   assert.ok(rgb(valueColor(5)).every((v) => v >= 89));
 });
+
+import { formatCountdown } from '../public/gauge.mjs';
+test('formatCountdown formats d/h/m compactly', () => {
+  const now = 1_000_000_000_000, at = (s) => now / 1000 + s;
+  assert.equal(formatCountdown(at(3 * 86400 + 4 * 3600 + 59), now), '3d4h');
+  assert.equal(formatCountdown(at(2 * 3600 + 14 * 60 + 5), now), '2h14m');
+  assert.equal(formatCountdown(at(37 * 60), now), '37m');
+  assert.equal(formatCountdown(at(30), now), '<1m');
+});
+test('formatCountdown is empty when unknown or past', () => {
+  const now = 1_000_000_000_000;
+  for (const v of [null, undefined, NaN, 'x', now / 1000 - 5, now / 1000]) assert.equal(formatCountdown(v, now), '');
+});

@@ -7,24 +7,29 @@
 .g{flex:1;text-align:center;min-width:0}
 svg{width:100%;height:auto;display:block}
 .lbl{font-size:8px;font-weight:700;letter-spacing:.06em;color:#91a8a3;margin-top:-1px;line-height:1}
+.cd{margin-left:3px;font-weight:600;letter-spacing:0;color:#a9bfba}
 .val{font-size:12px;font-weight:750;color:#e4ede9;line-height:1.1;text-shadow:0 0 3px #101717,0 1px 2px #101717}
 .needle{transition:transform .6s ease;transform-origin:60px 60px}
 </style></head><body>
 <div id="wrap">
-<div class="g"><svg viewBox="0 0 120 70"><defs><linearGradient id="gr5" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="110" y2="0"><stop offset="0.024" stop-color="#e0675a"/><stop offset="0.273" stop-color="#e0b04a"/><stop offset="0.854" stop-color="#59c8a2"/></linearGradient></defs><path d="M10 60A50 50 0 0 1 110 60" fill="none" stroke="#344340" stroke-width="9" stroke-linecap="round"/><path id="a5" d="M10 60A50 50 0 0 1 110 60" fill="none" stroke="url(#gr5)" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/><g id="n5" class="needle"><line x1="60" y1="60" x2="60" y2="22" stroke="#e4ede9" stroke-width="2.5" stroke-linecap="round"/></g><circle cx="60" cy="60" r="4" fill="#e4ede9"/></svg><div class="lbl">5H</div><div class="val" id="v5">—</div></div>
-<div class="g"><svg viewBox="0 0 120 70"><defs><linearGradient id="gr7" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="110" y2="0"><stop offset="0.024" stop-color="#e0675a"/><stop offset="0.273" stop-color="#e0b04a"/><stop offset="0.854" stop-color="#59c8a2"/></linearGradient></defs><path d="M10 60A50 50 0 0 1 110 60" fill="none" stroke="#344340" stroke-width="9" stroke-linecap="round"/><path id="a7" d="M10 60A50 50 0 0 1 110 60" fill="none" stroke="url(#gr7)" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/><g id="n7" class="needle"><line x1="60" y1="60" x2="60" y2="22" stroke="#e4ede9" stroke-width="2.5" stroke-linecap="round"/></g><circle cx="60" cy="60" r="4" fill="#e4ede9"/></svg><div class="lbl">7D</div><div class="val" id="v7">—</div></div>
+<div class="g"><svg viewBox="0 0 120 70"><defs><linearGradient id="gr5" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="110" y2="0"><stop offset="0.024" stop-color="#e0675a"/><stop offset="0.273" stop-color="#e0b04a"/><stop offset="0.854" stop-color="#59c8a2"/></linearGradient></defs><path d="M10 60A50 50 0 0 1 110 60" fill="none" stroke="#344340" stroke-width="9" stroke-linecap="round"/><path id="a5" d="M10 60A50 50 0 0 1 110 60" fill="none" stroke="url(#gr5)" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/><g id="n5" class="needle"><line x1="60" y1="60" x2="60" y2="22" stroke="#e4ede9" stroke-width="2.5" stroke-linecap="round"/></g><circle cx="60" cy="60" r="4" fill="#e4ede9"/></svg><div class="lbl"><span>5H</span><span class="cd" id="c5"></span></div><div class="val" id="v5">—</div></div>
+<div class="g"><svg viewBox="0 0 120 70"><defs><linearGradient id="gr7" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="110" y2="0"><stop offset="0.024" stop-color="#e0675a"/><stop offset="0.273" stop-color="#e0b04a"/><stop offset="0.854" stop-color="#59c8a2"/></linearGradient></defs><path d="M10 60A50 50 0 0 1 110 60" fill="none" stroke="#344340" stroke-width="9" stroke-linecap="round"/><path id="a7" d="M10 60A50 50 0 0 1 110 60" fill="none" stroke="url(#gr7)" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/><g id="n7" class="needle"><line x1="60" y1="60" x2="60" y2="22" stroke="#e4ede9" stroke-width="2.5" stroke-linecap="round"/></g><circle cx="60" cy="60" r="4" fill="#e4ede9"/></svg><div class="lbl"><span>7D</span><span class="cd" id="c7"></span></div><div class="val" id="v7">—</div></div>
 </div>
 <script type="module">
-import { gaugeState, valueColor } from '/gauge.mjs';
+import { gaugeState, valueColor, formatCountdown } from '/gauge.mjs';
 const $ = (id) => document.getElementById(id);
+const resets = {};
+function tick() { for (const k of ['5', '7']) $('c' + k).textContent = formatCountdown(resets[k]); }
 function draw(k, q) {
   const g = gaugeState(q);
+  resets[k] = g.valid ? q.resetsAt : null;
   $('n' + k).style.transform = `rotate(${g.angle}deg)`;
   $('n' + k).style.opacity = g.valid ? 1 : .35;
   const arc = $('a' + k);
   arc.setAttribute('stroke-dasharray', `${g.valid ? (g.angle + 90) / 1.8 : 0} 100`);
   $('v' + k).style.color = g.valid ? valueColor(g.left) : '';
   $('v' + k).textContent = g.valid ? `${g.left}%${g.stale ? '*' : ''}` : '—';
+  tick();
 }
 async function update() {
   try {
@@ -34,5 +39,5 @@ async function update() {
     draw('5', s.quota?.fiveHour); draw('7', s.quota?.sevenDay);
   } catch { draw('5', null); draw('7', null); }
 }
-update(); setInterval(update, 5000);
+update(); setInterval(update, 5000); setInterval(tick, 1000);
 </script></body></html>
