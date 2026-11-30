@@ -31,3 +31,9 @@ for (const [name, exec, reason] of cases) {
     assert.ok(!JSON.stringify(r).includes(TOKEN));
   });
 }
+
+test('pins the keychain account to the OS user (other tools add same-service items)', async () => {
+  let args;
+  await getAccessToken({ exec: async (_f, a) => { args = a; return { stdout: '{}' }; }, account: 'alice' });
+  assert.deepEqual(args, ['find-generic-password', '-s', 'Claude Code-credentials', '-a', 'alice', '-w']);
+});

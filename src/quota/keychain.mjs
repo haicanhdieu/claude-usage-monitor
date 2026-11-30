@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { userInfo } from 'node:os';
 
 const defaultExec = (file, args) => new Promise((resolve, reject) => {
   execFile(file, args, { timeout: 10_000 }, (error, stdout, stderr) => {
@@ -7,10 +8,11 @@ const defaultExec = (file, args) => new Promise((resolve, reject) => {
 });
 
 // Returns only a reason on failure; never includes token material or raw errors.
-export async function getAccessToken({ exec = defaultExec } = {}) {
+// Claude Code stores its login under the OS username; other tools add same-service items under other accounts.
+export async function getAccessToken({ exec = defaultExec, account = userInfo().username } = {}) {
   let stdout;
   try {
-    ({ stdout } = await exec('security', ['find-generic-password', '-s', 'Claude Code-credentials', '-w']));
+    ({ stdout } = await exec('security', ['find-generic-password', '-s', 'Claude Code-credentials', '-a', account, '-w']));
   } catch (e) {
     const text = String(e?.stderr ?? '');
     if (e?.code === 44) return { ok: false, reason: 'no-credentials' };
